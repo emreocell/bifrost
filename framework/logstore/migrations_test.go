@@ -647,6 +647,26 @@ func TestPerformanceIndexesCoverProjectIDs(t *testing.T) {
 	assert.Equal(t, "mcp_tool_logs", tables["idx_mcp_logs_project_id"])
 }
 
+// TestRankingIndexStepRunsBeforeModelRouterColumns pins a SQLite upgrade from a release older
+// than the ranking index step: logs_add_ranking_name_timestamp_indexes runs before
+// logs_add_model_routing_columns adds model_router_id, so it must not index that column, and
+// logs_add_model_router_timestamp_index builds the router composite once the column exists.
+func TestRankingIndexStepRunsBeforeModelRouterColumns(t *testing.T) {
+	ctx := context.Background()
+	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "migrations.db")), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	require.NoError(t, err)
+	// The logs table as a release before model routers left it.
+	require.NoError(t, db.Migrator().CreateTable(&Log{}))
+	require.NoError(t, db.Migrator().DropIndex(&Log{}, "idx_logs_model_router_ts"))
+	require.NoError(t, db.Migrator().DropColumn(&Log{}, "model_router_id"))
+
+	require.NoError(t, migrationAddRankingNameTimestampIndexes(ctx, db, testLogger{}), "the ranking step only indexes columns an older table has")
+
+	require.NoError(t, db.Migrator().AddColumn(&Log{}, "ModelRouterID"))
+	require.NoError(t, migrationAddModelRouterTimestampIndex(ctx, db, testLogger{}))
+	assert.True(t, db.Migrator().HasIndex(&Log{}, "idx_logs_model_router_ts"), "the last step builds the router composite")
+}
+
 // TestPerformanceIndexesHaveNoDuplicateColumns keeps the background builder from building the
 // same index twice under two names: a second index on the same columns costs a full build on
 // every upgraded deployment and a write on every insert, and the planner still picks one. A
