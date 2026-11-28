@@ -197,8 +197,12 @@ jobs:
           - 🔧 Core Provider Tests
           - 🛡️ Governance Tests
           - 🔗 Integration Tests
+          - 📏 Repository Rule Guards
 
           [View workflow run →](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
+
+      - name: Run repository rule guards
+        run: ./.github/workflows/scripts/run-rule-guards.sh
 
       - name: Make test script executable
         run: chmod +x .github/workflows/scripts/run-tests.sh
