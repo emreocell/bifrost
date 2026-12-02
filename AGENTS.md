@@ -602,6 +602,19 @@ Tests to extend, never duplicate: Go sets the prefix with `lib.SetBasePath("/bif
 
 ---
 
+## Warp Tools Cover Every Logs Filter
+
+Warp must be able to query by every filter the logs data supports. Any change that adds, renames or removes a field in `logstore.SearchFilters` (`framework/logstore/tables.go`) handles Warp in the same PR and runs the guard tests, which fail until it does:
+
+```bash
+go test ./framework/warp -run 'TestWarp(ToolsAcceptEveryLogsFilter|SemanticFiltersClassifyEveryField|LogsViewLinkCarriesEveryFilter)'
+```
+
+- **A filter** (it narrows which requests match): add it to `FilterSchema` and `parseFilters` (`framework/warp/tools.go`), mark it applied or refused in `unsupportedSemanticFilters` (`search.go`), and carry it in `logsViewLink` (`links.go`) if the Logs page has that filter.
+- **Not a filter** (a display mode like `group_sessions`, a query option like `ranking_limit` or `model_group_by`): add it to the exempt maps in those three tests, with a one-line reason.
+
+---
+
 ## Adding a New Provider — Full Checklist
 
 1. Create `core/providers/<name>/` with files per the pattern (see "Provider Implementation" above)
